@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>답변 모으기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f5f8fe;--ink:#364055;--soft:#6b7590;--panel:#fff;--line:#dfe6f7;--acc:#5078ce;--c1:#e9efff;--c2:#dde6ff;--c3:#eef0fb;--c4:#e4ecfb}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 16px;cursor:pointer}
+button:focus-visible,textarea:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.small{font-size:14px;color:var(--soft)}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* 참여자 화면 */
+#answer{max-width:640px;margin:0 auto;padding:clamp(28px,6vw,64px) 20px}
+.q{font-size:clamp(24px,4.4vw,34px);line-height:1.3;font-weight:600;margin:8px 0 24px;white-space:pre-wrap}
+.lab{font-size:14px;color:var(--soft);margin:0}
+textarea{width:100%;min-height:120px;resize:vertical;font-size:17px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.row{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:12px}
+#status{min-height:1.5em;margin:14px 0 0}
+#mine{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:8px}
+#mine li{background:var(--c1);border-radius:10px;padding:10px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* 발표 화면 */
+#board{min-height:100vh;padding:clamp(24px,3.5vw,56px) max(4vw,16px);display:flex;flex-direction:column;gap:24px}
+.bhead{display:flex;gap:24px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.bq{font-size:clamp(26px,3.4vw,46px);line-height:1.2;font-weight:600;margin:0;max-width:1200px;white-space:pre-wrap}
+.count{font-size:clamp(20px,2vw,28px);color:var(--acc);font-weight:600;white-space:nowrap}
+#wall{columns:4 260px;column-gap:16px}
+.card{break-inside:avoid;margin:0 0 16px;border-radius:14px;padding:18px 40px 18px 20px;font-size:clamp(18px,1.5vw,23px);line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;position:relative;animation:pop .45s ease-out both}
+.card:nth-child(4n+1){background:var(--c1)}.card:nth-child(4n+2){background:var(--c2)}.card:nth-child(4n+3){background:var(--c3)}.card:nth-child(4n){background:var(--c4)}
+.card .x{position:absolute;top:6px;right:6px;min-height:32px;width:32px;padding:0;border:0;background:transparent;color:var(--soft);font-size:20px;opacity:.45}
+.card .x:hover{opacity:1}
+@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
+.empty{border:2px dashed var(--line);border-radius:16px;padding:48px 20px;text-align:center;color:var(--soft)}
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--line);padding-top:16px;margin-top:auto}
+#qrBox{position:fixed;inset:0;background:rgba(20,26,40,.55);display:flex;align-items:center;justify-content:center;padding:20px}
+#qrBox .in{background:#fff;border-radius:20px;padding:28px;text-align:center;max-width:92vw}
+#qr{display:inline-block;padding:12px;background:#fff}
+#qrUrl{font-size:15px;overflow-wrap:anywhere;margin:12px 0 16px}
+</style>
+</head>
+<body>
+
+<main id="answer">
+  <p class="lab">질문</p>
+  <h1 class="q" id="qA">생성형 인공지능이 일상화되어 사람의 작업에서 빠지지 않는 게 지금 현실이다. 그럼에도 아직 인간 고유의 인지적 영역이 있다고 생각하는가? 있다면 어떤 것인가?</h1>
+  <form id="f">
+    <label for="txt" class="lab">가볍게 한두 문장으로 적어 주세요 (100자까지)</label>
+    <textarea id="txt" maxlength="100" placeholder="예: 무엇이 중요한 문제인지 정하는 일"></textarea>
+    <div class="row">
+      <span class="small" id="cnt">0 / 100</span>
+      <button class="primary" type="submit" id="send">보내기</button>
+    </div>
+  </form>
+  <p id="status" class="small" role="status"></p>
+  <ul id="mine" aria-label="내가 보낸 답변"></ul>
+  <p class="small">로그인 없이 익명으로 보내져요. 이름은 화면에 나오지 않아요.</p>
+</main>
+
+<section id="board" class="hidden" aria-label="답변 벽">
+  <div class="bhead">
+    <h1 class="bq" id="qB"></h1>
+    <div class="count" id="count">답변 0개</div>
+  </div>
+  <div id="wall"><div class="empty">아직 답변이 없어요. 답이 들어오면 여기에 바로 붙어요.</div></div>
+  <div class="tools">
+    <button type="button" id="qrBtn">QR 보기</button>
+    <button type="button" id="fs">전체 화면</button>
+    <button type="button" id="fresh">여기서부터 새로 시작</button>
+    <button type="button" id="showAll" class="hidden">숨긴 답변 다시 보기</button>
+    <span class="small" id="conn">연결 중…</span>
+  </div>
+</section>
+
+<div id="qrBox" class="hidden" role="dialog" aria-label="참여 QR 코드">
+  <div class="in">
+    <div id="qr"></div>
+    <p id="qrUrl"></p>
+    <button type="button" id="qrClose">닫기</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, collection, addDoc, doc, onSnapshot, query, orderBy, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCufrS0T6_DF0jcMVjBLDN1ti38KXgTQxc",
+  authDomain: "q3-presentation.firebaseapp.com",
+  projectId: "q3-presentation",
+  storageBucket: "q3-presentation.firebasestorage.app",
+  messagingSenderId: "754225743770",
+  appId: "1:754225743770:web:b1fa81a5ab6daa7a181c23"
+};
+
+const $ = id => document.getElementById(id);
+const DEFAULT_Q = $('qA').textContent;
+const MAX_PER_DEVICE = 5;
+
+// 브라우저에만 남는 값 (발표자 화면의 숨김·새로 시작, 참여자가 보낸 답)
+const store = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+};
+let mine = store.get('aw-mine', []);
+let hidden = new Set(store.get('aw-hidden', []));
+let since = store.get('aw-since', 0);
+let answers = [];
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+function route(){
+  const b = location.hash === '#board';
+  $('answer').classList.toggle('hidden', b);
+  $('board').classList.toggle('hidden', !b);
+}
+window.addEventListener('hashchange', route);
+route();
+
+function setQ(q){ $('qA').textContent = q; $('qB').textContent = q; }
+setQ(DEFAULT_Q);
+
+function renderMine(){
+  const ul = $('mine'); ul.innerHTML = '';
+  for (const t of mine) { const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); }
+}
+renderMine();
+
+function renderWall(){
+  const list = answers.filter(a => !hidden.has(a.id) && a.at >= since);
+  $('count').textContent = '답변 ' + list.length + '개';
+  $('showAll').classList.toggle('hidden', hidden.size === 0);
+  const wall = $('wall');
+  if (!list.length) { wall.innerHTML = '<div class="empty">아직 답변이 없어요. 답이 들어오면 여기에 바로 붙어요.</div>'; return; }
+  if (wall.querySelector('.empty')) wall.innerHTML = '';
+  const ids = new Set(list.map(a => a.id));
+  const have = new Map();
+  for (const c of wall.querySelectorAll('.card')) { if (!ids.has(c.dataset.id)) c.remove(); else have.set(c.dataset.id, c); }
+  for (const a of list) {
+    if (have.has(a.id)) continue;
+    const c = document.createElement('div'); c.className = 'card'; c.dataset.id = a.id;
+    const s = document.createElement('span'); s.textContent = a.t; c.appendChild(s);
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.textContent = '×';
+    x.setAttribute('aria-label', '이 답변 숨기기');
+    x.addEventListener('click', () => { hidden.add(a.id); store.set('aw-hidden', [...hidden]); renderWall(); });
+    c.appendChild(x);
+    wall.appendChild(c);
+  }
+}
+
+// 질문 문구 (Firestore config/main 의 q 필드, 없으면 기본 질문)
+onSnapshot(doc(db, 'config', 'main'), s => {
+  const q = s.exists() && typeof s.data().q === 'string' && s.data().q.trim() ? s.data().q : DEFAULT_Q;
+  setQ(q);
+}, () => {});
+
+// 답변 실시간 받기
+let gotFirst = false;
+const slow = setTimeout(() => { if (!gotFirst) $('conn').textContent = '아직 연결되지 않았어요. 인터넷 연결을 확인해 주세요.'; }, 10000);
+onSnapshot(query(collection(db, 'answers'), orderBy('at'), limit(500)), snap => {
+  gotFirst = true; clearTimeout(slow);
+  answers = snap.docs.map(d => {
+    const v = d.data({ serverTimestamps: 'estimate' });
+    const at = v.at && v.at.toMillis ? v.at.toMillis() : Date.now();
+    return { id: d.id, t: typeof v.t === 'string' ? v.t : '', at };
+  }).filter(a => a.t);
+  $('conn').textContent = '실시간 연결됨';
+  renderWall();
+}, err => {
+  clearTimeout(slow);
+  $('conn').textContent = '불러오기 실패: ' + (err && err.code || '알 수 없음');
+});
+
+// 보내기
+$('txt').addEventListener('input', () => { $('cnt').textContent = $('txt').value.length + ' / 100'; });
+$('f').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const t = $('txt').value.trim();
+  if (!t) { $('status').textContent = '답을 먼저 적어 주세요.'; return; }
+  if (mine.length >= MAX_PER_DEVICE) { $('status').textContent = '한 사람당 ' + MAX_PER_DEVICE + '개까지 보낼 수 있어요.'; return; }
+  $('send').disabled = true; $('status').textContent = '보내는 중…';
+  try {
+    await addDoc(collection(db, 'answers'), { t: t.slice(0, 100), at: serverTimestamp() });
+    mine = [...mine, t]; store.set('aw-mine', mine); renderMine();
+    $('txt').value = ''; $('cnt').textContent = '0 / 100';
+    $('status').textContent = '보냈어요. 발표 화면에 곧 나타나요.';
+  } catch (e) {
+    $('status').textContent = '보내지 못했어요. 잠시 뒤 다시 눌러 주세요. (' + (e && e.code || '오류') + ')';
+  } finally { $('send').disabled = false; }
+});
+
+// 발표자 도구
+$('fs').addEventListener('click', () => { try { const p = document.documentElement.requestFullscreen(); if (p) p.catch(() => {}); } catch (e) {} });
+$('fresh').addEventListener('click', () => { since = Date.now(); store.set('aw-since', since); renderWall(); });
+$('showAll').addEventListener('click', () => { hidden = new Set(); store.set('aw-hidden', []); renderWall(); });
+const joinUrl = location.href.split('#')[0];
+let qrMade = false;
+$('qrBtn').addEventListener('click', () => {
+  $('qrUrl').textContent = joinUrl;
+  if (!qrMade && window.QRCode) { new QRCode($('qr'), { text: joinUrl, width: 320, height: 320 }); qrMade = true; }
+  $('qrBox').classList.remove('hidden');
+});
+$('qrClose').addEventListener('click', () => $('qrBox').classList.add('hidden'));
+</script>
+</body>
+</html>
